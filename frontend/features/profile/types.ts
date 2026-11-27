@@ -5,19 +5,9 @@ import {
   type DietaryOption,
 } from "@/lib/dietary-options"
 
-interface ClerkUserSnapshot {
-  id?: string
-  fullName?: string | null
-  firstName?: string | null
-  primaryEmailAddress?: {
-    emailAddress: string
-  } | null
-  imageUrl?: string
-}
-
 export interface BackendUser {
   id: number
-  clerk_user_id: string
+  auth_user_id: string
   username: string | null
   username_updated_at: string | null
   have_username: boolean
@@ -35,29 +25,23 @@ export interface BackendUser {
 
 export interface ProfileUser {
   id: number | null
-  clerkUserId: string
+  authUserId: string
   username: string | null
   usernameUpdatedAt: string | null
   haveUsername: boolean
   name: string
-  email: string
   avatar?: string
   allergies: DietaryOption[]
 }
 
-export function buildProfileUser(
-  clerkUser: ClerkUserSnapshot | null | undefined,
-  backendUser?: BackendUser | null
-): ProfileUser {
+export function buildProfileUser(backendUser?: BackendUser | null): ProfileUser {
   return {
     id: backendUser?.id ?? null,
-    clerkUserId: backendUser?.clerk_user_id ?? clerkUser?.id ?? "",
+    authUserId: backendUser?.auth_user_id ?? "",
     username: backendUser?.username ?? null,
     usernameUpdatedAt: backendUser?.username_updated_at ?? null,
     haveUsername: backendUser?.have_username ?? false,
-    name: clerkUser?.fullName ?? clerkUser?.firstName ?? "User",
-    email: clerkUser?.primaryEmailAddress?.emailAddress ?? "",
-    avatar: clerkUser?.imageUrl,
+    name: backendUser?.username ?? "User",
     allergies: backendUser
       ? mapAllergyFieldsToOptions({
           vegan: backendUser.vegan,

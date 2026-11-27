@@ -5,10 +5,10 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 
-from app.api.deps import get_or_create_current_user
+from app.api.deps import get_current_user
 from app.chat.input_cleaner import TextPreprocessorPipeline
 from app.chat.runtime_controls import RuntimeControlConfig, RuntimeControls
-from app.chat.service import ChatService
+from app.chat.service import ChatService, IdempotencyConflict
 from app.core.config import settings
 from app.models.user import User
 from app.schemas.chat import ChatMessageRequest, ChatMessageResponse, ChatSessionClearResponse
@@ -41,14 +41,17 @@ def _resolve_session_id(
 @router.post("", response_model=ChatMessageResponse)
 async def chat(
     payload: ChatMessageRequest,
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     x_session_id: str | None = Header(default=None),
+    x_request_id: str | None = Header(default=None),
 ) -> ChatMessageResponse:
     is_valid, validation_error = _runtime_controls.validate_input(payload.query)
     if not is_valid:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=validation_error or "Invalid message")
 
     session_id = _resolve_session_id(x_session_id, current_user)
+    if x_request_id is not None and (not x_request_id.strip() or len(x_request_id) > 128):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid request id.")
     allowed, retry_after = _runtime_controls.allow_request(session_id)
     if not allowed:
         raise HTTPException(
@@ -62,11 +65,13 @@ async def chat(
 
     try:
         result = await asyncio.wait_for(
-            asyncio.to_thread(_chat_service.chat, session_id, current_user.id, cleaned_query),
+            asyncio.to_thread(_chat_service.chat, session_id, current_user.id, cleaned_query, x_request_id),
             timeout=settings.inference_timeout_seconds,
         )
     except asyncio.TimeoutError as exc:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="Inference timed out.") from exc
+    except IdempotencyConflict as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
 
@@ -79,7 +84,7 @@ async def chat(
 
 @router.delete("/session", response_model=ChatSessionClearResponse)
 def clear_chat_session(
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     x_session_id: str | None = Header(default=None),
 ) -> ChatSessionClearResponse:
     session_id = _resolve_session_id(x_session_id, current_user)

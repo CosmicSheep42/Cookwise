@@ -20,6 +20,7 @@ from app.models.saved_recipe import SavedRecipe
 from app.models.shopping_list import ShoppingList
 from app.models.tag import Tag, TagCategory
 from app.models.user import User
+from app.models.user_session import UserSession
 
 __all__ = [
     "FavoriteRecipe",
@@ -45,4 +46,5 @@ __all__ = [
     "Tag",
     "TagCategory",
     "User",
+    "UserSession",
 ]

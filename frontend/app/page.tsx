@@ -23,7 +23,7 @@ export default function MainPage() {
         screen={screen}
         usernamePrompt={{
           open: shouldShowUsernamePrompt,
-          onSkip: () => setDismissedUsernamePromptForUserId(screen.profile.user.clerkUserId),
+          onSkip: () => setDismissedUsernamePromptForUserId(screen.profile.user.authUserId),
         }}
       />
     </div>

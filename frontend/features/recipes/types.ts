@@ -137,6 +137,13 @@ export type RecipeServingsContext =
 
 export type TimeFilter = "under_15m" | "under_30m" | "under_60m" | "above_60m"
 
+export interface ActiveRecipeFilters {
+  dietary: DietaryOption[]
+  tags: string[]
+  holidays: string[]
+  timeFilter: TimeFilter | null
+}
+
 export interface RecipeFilters {
   search: string
   dietary: DietaryOption[]

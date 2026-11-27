@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import type { ShopList } from "@/components/shoplist-banner"
+import type { ShopList } from "@/features/lists/types"
 import type { Recipe, RecipeServingsContext } from "@/features/recipes/types"
 import { scaleRecipeIngredients } from "@/features/recipes/types"
 import { RecipeDetailsPanel } from "@/features/recipes/recipe-dialog/recipe-details-panel"

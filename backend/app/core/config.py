@@ -28,9 +28,6 @@ class Settings:
     api_prefix = "/api"
     frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
     api_url = os.getenv("NEXT_PUBLIC_API_URL", "http://localhost:8000")
-    clerk_secret_key = os.getenv("CLERK_SECRET_KEY", "")
-    clerk_jwt_key = os.getenv("CLERK_JWT_KEY", "")
-
     mysql_host = os.getenv("MYSQL_HOST", "mysql")
     mysql_port = int(os.getenv("MYSQL_PORT", "3306"))
     mysql_database = os.getenv("MYSQL_DATABASE", "")
@@ -39,6 +36,7 @@ class Settings:
     ollama_base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
     generation_model = os.getenv("GENERATION_MODEL", "llama3.2:3b")
     generation_temperature = float(os.getenv("GENERATION_TEMPERATURE", "0.55"))
+    tool_calling_temperature = float(os.getenv("TOOL_CALLING_TEMPERATURE", "0.1"))
     tool_calling_enabled = os.getenv("TOOL_CALLING_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
     tool_calling_model = os.getenv("TOOL_CALLING_MODEL", generation_model)
     tool_calling_max_rounds = int(os.getenv("TOOL_CALLING_MAX_ROUNDS", "2"))

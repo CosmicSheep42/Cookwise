@@ -7,16 +7,20 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import selectinload
 
-from app.api.routes.lists import (
-    _are_friends,
-    _get_accessible_item,
-    _get_accessible_list,
-    _get_accessible_list_query,
-    _get_recipe_with_ingredients_or_404,
-    _merge_recipe_ingredients_into_list,
-    _resolve_list_recipe_servings,
-    _subtract_recipe_ingredients_from_list,
-    _upsert_saved_recipe,
+from app.services.friendships import are_friends
+from app.services.lists import (
+    get_editable_item as _get_editable_item,
+    get_accessible_list as _get_accessible_list,
+    get_editable_list as _get_editable_list,
+    get_accessible_list_query as _get_accessible_list_query,
+    get_owned_list_query as _get_owned_list_query,
+    require_list_member_manager as _require_list_member_manager,
+    require_list_owner as _require_list_owner,
+    get_recipe_with_ingredients as _get_recipe_with_ingredients_or_404,
+    merge_recipe_ingredients_into_list as _merge_recipe_ingredients_into_list,
+    resolve_list_recipe_servings as _resolve_list_recipe_servings,
+    subtract_recipe_ingredients_from_list as _subtract_recipe_ingredients_from_list,
+    upsert_saved_recipe as _upsert_saved_recipe,
 )
 from app.chat.tool_registry import ToolRegistry
 from app.chat.tool_runtime import ToolExecutionContext, ToolExecutionResult
@@ -139,7 +143,7 @@ def delete_list_tool(context: ToolExecutionContext, arguments: dict[str, object]
     db = SessionLocal()
     try:
         if _read_optional_bool(arguments, "delete_all") is True:
-            shopping_lists = _get_accessible_list_query(db, context.user_id).all()
+            shopping_lists = _get_owned_list_query(db, context.user_id).all()
             deleted_lists = [{"id": shopping_list.id, "name": shopping_list.name} for shopping_list in shopping_lists]
             for shopping_list in shopping_lists:
                 db.delete(shopping_list)
@@ -151,6 +155,7 @@ def delete_list_tool(context: ToolExecutionContext, arguments: dict[str, object]
             )
 
         shopping_list = _resolve_list(db, context.user_id, arguments)
+        _require_list_owner(db, context.user_id, shopping_list.id)
         deleted_name = shopping_list.name
         deleted_list_id = shopping_list.id
         db.delete(shopping_list)
@@ -172,7 +177,6 @@ def create_list_item_tool(context: ToolExecutionContext, arguments: dict[str, ob
     db = SessionLocal()
     try:
         shopping_list = _resolve_list(db, context.user_id, arguments)
-
         item = ListItem(
             list_id=shopping_list.id,
             name=_read_required_string(arguments, "item_name"),
@@ -348,6 +352,7 @@ def add_people_to_list_tool(context: ToolExecutionContext, arguments: dict[str, 
     db = SessionLocal()
     try:
         shopping_list = _resolve_list(db, context.user_id, arguments)
+        _require_list_member_manager(db, context.user_id, shopping_list.id)
         friend_usernames = _read_string_list(arguments, "friend_usernames")
         group_names = _read_string_list(arguments, "group_names")
         mention_tokens = _read_string_list(arguments, "mentions")
@@ -390,7 +395,7 @@ def add_people_to_list_tool(context: ToolExecutionContext, arguments: dict[str, 
             friend_user = friend_users.get(friend_user_id)
             if friend_user is None:
                 continue
-            if not _are_friends(db, context.user_id, friend_user.id):
+            if not are_friends(db, context.user_id, friend_user.id):
                 raise ValueError(f"@{friend_user.username} is not a friend of the current user.")
             ids_to_add.append(friend_user_id)
 
@@ -470,7 +475,7 @@ def _serialize_user_summary(user: Any) -> dict[str, Any] | None:
     return {
         "id": user.id,
         "username": user.username,
-        "clerk_user_id": user.clerk_user_id,
+        "auth_user_id": user.auth_user_id,
     }
 
 
@@ -524,7 +529,7 @@ def _resolve_friend_user_ids(db, user_id: int, usernames: list[str]) -> list[int
             func.lower(User.username).like(f"%{normalized_username.lower()}%")
         ).all()
         user = _resolve_single_match(matches, "friend", normalized_username)
-        if not _are_friends(db, user_id, user.id):
+        if not are_friends(db, user_id, user.id):
             raise ValueError(f"@{user.username} is not a friend of the current user.")
         resolved_ids.append(user.id)
     return resolved_ids
@@ -584,7 +589,7 @@ def _normalize_group_reference(value: str) -> str:
 def _resolve_list(db, user_id: int, arguments: dict[str, object]) -> ShoppingList:
     list_id = _read_optional_int(arguments, "list_id")
     if list_id is not None:
-        return _get_accessible_list(db, user_id, list_id)
+        return _get_editable_list(db, user_id, list_id)
 
     list_name = _read_optional_string(arguments, "list_name")
     if list_name is None:
@@ -611,7 +616,7 @@ def _resolve_list(db, user_id: int, arguments: dict[str, object]) -> ShoppingLis
 def _resolve_list_item(db, user_id: int, arguments: dict[str, object]) -> ListItem:
     item_id = _read_optional_int(arguments, "item_id")
     if item_id is not None:
-        return _get_accessible_item(db, user_id, item_id)
+        return _get_editable_item(db, user_id, item_id)
 
     shopping_list = _resolve_list(db, user_id, arguments)
     item_name = _read_optional_string(arguments, "item_name")

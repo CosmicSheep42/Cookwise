@@ -1,3 +1,15 @@
+export interface ShopList {
+  id: string
+  name: string
+  color: string
+  itemCount: number
+  owner: ListMemberUser
+  collaborators: ListMemberUser[]
+  linkedRecipeIds?: string[]
+  listRecipes?: { recipeId: string; servings: number | null }[]
+  date?: string
+}
+
 export interface ListItem {
   id: string
   text: string
@@ -29,7 +41,7 @@ export interface BackendList {
 export interface BackendListUser {
   id: number
   username: string
-  clerk_user_id: string
+  auth_user_id: string
   avatar?: string | null
 }
 
@@ -46,6 +58,6 @@ export interface ListRecipeLink {
 export interface ListMemberUser {
   id: string
   username: string
-  clerkUserId: string
+  authUserId: string
   avatar?: string | null
 }

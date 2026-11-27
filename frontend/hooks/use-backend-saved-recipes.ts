@@ -1,6 +1,6 @@
 "use client"
 
-import { useAuth } from "@clerk/nextjs"
+import { useAuth } from "@/features/auth/auth-context"
 import { useCallback, useEffect, useState } from "react"
 import { apiRequest } from "@/lib/api"
 import type { Recipe, BackendRecipe, SavedRecipeResponse } from "@/features/recipes/types"
@@ -21,7 +21,7 @@ export function useBackendSavedRecipes() {
   const loadSavedRecipes = useCallback(async (tokenOverride?: string) => {
     const token = tokenOverride ?? await getToken()
     if (!token) {
-      throw new Error("Missing Clerk session token")
+      throw new Error("Missing local session token")
     }
 
     const response = await apiRequest<BackendRecipe[]>("/api/recipes/saved-recipes", {
@@ -64,7 +64,7 @@ export function useBackendSavedRecipes() {
   async function withToken<T>(callback: (token: string) => Promise<T>) {
     const token = await getToken()
     if (!token) {
-      throw new Error("Missing Clerk session token")
+      throw new Error("Missing local session token")
     }
 
     return callback(token)

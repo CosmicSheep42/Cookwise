@@ -10,7 +10,8 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    clerk_user_id: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    auth_user_id: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     username: Mapped[str | None] = mapped_column(String(50), unique=True, index=True, nullable=True)
     username_updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     have_username: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("0"))

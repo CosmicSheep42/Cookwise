@@ -4,7 +4,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
-from app.api.deps import get_or_create_current_user
+from app.api.deps import get_current_user
 from app.core.time import utc_now_naive
 from app.db.session import get_db
 from app.models.friend_group import FriendGroup
@@ -12,6 +12,7 @@ from app.models.friend_group_member import FriendGroupMember
 from app.models.friendship import Friendship
 from app.models.friendship_request import FriendshipRequest
 from app.models.user import User
+from app.services.friendships import pair_user_ids
 from app.schemas.friend import (
     FriendGroupPayload,
     FriendGroupSummary,
@@ -30,12 +31,8 @@ FRIENDSHIP_REQUEST_DECLINED = "declined"
 FRIENDSHIP_REQUEST_CANCELLED = "cancelled"
 
 
-def _pair_ids(left_user_id: int, right_user_id: int) -> tuple[int, int]:
-    return (left_user_id, right_user_id) if left_user_id < right_user_id else (right_user_id, left_user_id)
-
-
 def _find_friendship(db: Session, left_user_id: int, right_user_id: int) -> Friendship | None:
-    user_one_id, user_two_id = _pair_ids(left_user_id, right_user_id)
+    user_one_id, user_two_id = pair_user_ids(left_user_id, right_user_id)
     return (
         db.query(Friendship)
         .filter(Friendship.user_one_id == user_one_id, Friendship.user_two_id == user_two_id)
@@ -44,7 +41,7 @@ def _find_friendship(db: Session, left_user_id: int, right_user_id: int) -> Frie
 
 
 def _find_friendship_request(db: Session, left_user_id: int, right_user_id: int) -> FriendshipRequest | None:
-    user_one_id, user_two_id = _pair_ids(left_user_id, right_user_id)
+    user_one_id, user_two_id = pair_user_ids(left_user_id, right_user_id)
     return (
         db.query(FriendshipRequest)
         .filter(FriendshipRequest.user_one_id == user_one_id, FriendshipRequest.user_two_id == user_two_id)
@@ -56,7 +53,7 @@ def _build_user_summary(user: User) -> FriendUserSummary:
     return FriendUserSummary(
         id=user.id,
         username=user.username or "",
-        clerk_user_id=user.clerk_user_id,
+        auth_user_id=user.auth_user_id,
     )
 
 
@@ -81,7 +78,7 @@ def _build_group_summary(group: FriendGroup) -> FriendGroupSummary:
 
 @router.get("", response_model=FriendsOverviewResponse)
 def get_friends_overview(
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> FriendsOverviewResponse:
     friendship_rows = (
@@ -167,7 +164,7 @@ def get_friends_overview(
 @router.get("/search", response_model=list[FriendSearchResult])
 def search_users_by_username(
     query: str = Query(min_length=1, max_length=50),
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[FriendSearchResult]:
     normalized_query = query.strip()
@@ -212,7 +209,7 @@ def search_users_by_username(
 @router.post("/requests", response_model=FriendshipRequestSummary, status_code=status.HTTP_201_CREATED)
 def send_friendship_request(
     payload: FriendshipRequestPayload,
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> FriendshipRequestSummary:
     username = payload.username.strip()
@@ -248,7 +245,7 @@ def send_friendship_request(
         request.updated_at = now
         request.responded_at = None
     else:
-        user_one_id, user_two_id = _pair_ids(current_user.id, target_user.id)
+        user_one_id, user_two_id = pair_user_ids(current_user.id, target_user.id)
         request = FriendshipRequest(
             requester_id=current_user.id,
             addressee_id=target_user.id,
@@ -269,7 +266,7 @@ def send_friendship_request(
 @router.post("/requests/{request_id}/accept", response_model=FriendUserSummary)
 def accept_friendship_request(
     request_id: int,
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> FriendUserSummary:
     request = (
@@ -289,7 +286,7 @@ def accept_friendship_request(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
     if not _find_friendship(db, current_user.id, requester.id):
-        user_one_id, user_two_id = _pair_ids(current_user.id, requester.id)
+        user_one_id, user_two_id = pair_user_ids(current_user.id, requester.id)
         db.add(
             Friendship(
                 user_one_id=user_one_id,
@@ -313,7 +310,7 @@ def accept_friendship_request(
 )
 def decline_friendship_request(
     request_id: int,
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
     request = (
@@ -343,7 +340,7 @@ def decline_friendship_request(
 )
 def cancel_friendship_request(
     request_id: int,
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
     request = (
@@ -373,7 +370,7 @@ def cancel_friendship_request(
 )
 def remove_friendship(
     friend_user_id: int,
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
     friendship = _find_friendship(db, current_user.id, friend_user_id)
@@ -388,7 +385,7 @@ def remove_friendship(
 @router.post("/groups", response_model=FriendGroupSummary, status_code=status.HTTP_201_CREATED)
 def create_friend_group(
     payload: FriendGroupPayload,
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> FriendGroupSummary:
     group_name = payload.name.strip()
@@ -429,7 +426,7 @@ def create_friend_group(
 def update_friend_group(
     group_id: int,
     payload: FriendGroupPayload,
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> FriendGroupSummary:
     group = (
@@ -477,7 +474,7 @@ def update_friend_group(
 @router.delete("/groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
 def delete_friend_group(
     group_id: int,
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
     group = db.query(FriendGroup).filter(FriendGroup.id == group_id, FriendGroup.user_id == current_user.id).first()

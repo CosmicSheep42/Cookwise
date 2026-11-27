@@ -1,6 +1,6 @@
 "use client"
 
-import { useAuth } from "@clerk/nextjs"
+import { useAuth } from "@/features/auth/auth-context"
 import { useCallback, useEffect, useState } from "react"
 import { apiRequest } from "@/lib/api"
 import type {
@@ -16,10 +16,6 @@ interface ShareEventPayload {
   group_ids?: number[]
 }
 
-interface FriendAvatarsResponse {
-  avatars: Record<string, string>
-}
-
 function sortEvents(events: CalendarEvent[]) {
   return [...events].sort((left, right) =>
     left.date === right.date ? left.name.localeCompare(right.name) : left.date.localeCompare(right.date)
@@ -30,60 +26,10 @@ export function useBackendEvents() {
   const { getToken, isLoaded: isAuthLoaded, isSignedIn } = useAuth()
   const [events, setEvents] = useState<CalendarEvent[]>([])
 
-  const loadAvatars = useCallback(async (clerkUserIds: string[]) => {
-    try {
-      const response = await fetch("/api/friend-avatars", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ clerkUserIds }),
-      })
-
-      if (!response.ok) {
-        return {}
-      }
-
-      const { avatars } = await response.json() as FriendAvatarsResponse
-      return avatars
-    } catch (error) {
-      console.error("Failed to load event member avatars", error)
-      return {}
-    }
-  }, [])
-
-  const attachAvatarsToEvents = useCallback(async (backendEvents: BackendCalendarEvent[]) => {
-    const clerkUserIds = Array.from(
-      new Set(
-        backendEvents.flatMap((event) => [
-          event.owner.clerk_user_id,
-          ...event.collaborators.map((member) => member.clerk_user_id),
-        ]).filter(Boolean)
-      )
-    )
-
-    if (clerkUserIds.length === 0) {
-      return backendEvents
-    }
-
-    const avatars = await loadAvatars(clerkUserIds)
-    return backendEvents.map((event) => ({
-      ...event,
-      owner: {
-        ...event.owner,
-        avatar: avatars[event.owner.clerk_user_id] ?? event.owner.avatar ?? null,
-      },
-      collaborators: event.collaborators.map((member) => ({
-        ...member,
-        avatar: avatars[member.clerk_user_id] ?? member.avatar ?? null,
-      })),
-    }))
-  }, [loadAvatars])
-
   const loadEvents = useCallback(async (tokenOverride?: string) => {
     const token = tokenOverride ?? await getToken()
     if (!token) {
-      throw new Error("Missing Clerk session token")
+      throw new Error("Missing local session token")
     }
 
     const response = await apiRequest<BackendCalendarEvent[]>("/api/events", {
@@ -91,9 +37,8 @@ export function useBackendEvents() {
       token,
     })
 
-    const enrichedResponse = await attachAvatarsToEvents(response)
-    setEvents(enrichedResponse.map(mapBackendCalendarEvent))
-  }, [attachAvatarsToEvents, getToken])
+    setEvents(response.map(mapBackendCalendarEvent))
+  }, [getToken])
 
   useEffect(() => {
     if (!isAuthLoaded || !isSignedIn) {
@@ -125,7 +70,7 @@ export function useBackendEvents() {
   async function withToken<T>(callback: (token: string) => Promise<T>) {
     const token = await getToken()
     if (!token) {
-      throw new Error("Missing Clerk session token")
+      throw new Error("Missing local session token")
     }
 
     return callback(token)
@@ -141,8 +86,7 @@ export function useBackendEvents() {
           list_ids: payload.listIds.map(Number),
         }),
       })
-      const [enrichedResponse] = await attachAvatarsToEvents([response])
-      const nextEvent = mapBackendCalendarEvent(enrichedResponse)
+      const nextEvent = mapBackendCalendarEvent(response)
       setEvents((prev) => sortEvents([...prev, nextEvent]))
       return nextEvent
     })
@@ -158,8 +102,7 @@ export function useBackendEvents() {
           list_ids: payload.listIds.map(Number),
         }),
       })
-      const [enrichedResponse] = await attachAvatarsToEvents([response])
-      const nextEvent = mapBackendCalendarEvent(enrichedResponse)
+      const nextEvent = mapBackendCalendarEvent(response)
       setEvents((prev) =>
         sortEvents(prev.map((event) => (event.id === nextEvent.id ? nextEvent : event)))
       )
@@ -174,8 +117,7 @@ export function useBackendEvents() {
         token,
         body: JSON.stringify(payload),
       })
-      const [enrichedResponse] = await attachAvatarsToEvents([response])
-      const nextEvent = mapBackendCalendarEvent(enrichedResponse)
+      const nextEvent = mapBackendCalendarEvent(response)
       setEvents((prev) =>
         sortEvents(prev.map((event) => (event.id === nextEvent.id ? nextEvent : event)))
       )
@@ -189,8 +131,7 @@ export function useBackendEvents() {
         method: "DELETE",
         token,
       })
-      const [enrichedResponse] = await attachAvatarsToEvents([response])
-      const nextEvent = mapBackendCalendarEvent(enrichedResponse)
+      const nextEvent = mapBackendCalendarEvent(response)
       setEvents((prev) =>
         sortEvents(prev.map((event) => (event.id === nextEvent.id ? nextEvent : event)))
       )

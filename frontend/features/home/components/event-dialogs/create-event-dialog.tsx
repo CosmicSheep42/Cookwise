@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import type { ShopList } from "@/components/shoplist-banner"
+import type { ShopList } from "@/features/lists/types"
 import { eventIconOptions, inlineListColorOptions } from "@/features/home/components/lists-tab/constants"
 import type { EventFormState, EventInlineListFormState } from "@/features/home/components/lists-tab/types"
 

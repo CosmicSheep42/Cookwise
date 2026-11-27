@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import case
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, get_or_create_current_user
+from app.api.deps import get_db, get_current_user
 from app.db.meal_planner_event_sync import sync_event_meal_planner_entries
 from app.models.meal_plan_entry import MealPlanEntry
 from app.models.recipe import Recipe
@@ -68,7 +68,7 @@ def _get_owned_entry(db: Session, user_id: int, entry_id: int) -> MealPlanEntry:
 
 @router.get("", response_model=list[MealPlanEntryResponse])
 def get_meal_planner_entries(
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[MealPlanEntry]:
     if sync_event_meal_planner_entries(db, current_user):
@@ -85,7 +85,7 @@ def get_meal_planner_entries(
 @router.post("", response_model=MealPlanEntryResponse, status_code=status.HTTP_201_CREATED)
 def create_meal_planner_entry(
     payload: MealPlanEntryCreate,
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> MealPlanEntry:
     _get_recipe_or_404(db, payload.recipe_id)
@@ -102,7 +102,7 @@ def create_meal_planner_entry(
 def update_meal_planner_entry(
     entry_id: int,
     payload: MealPlanEntryUpdate,
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> MealPlanEntry:
     entry = _get_owned_entry(db, current_user.id, entry_id)
@@ -123,7 +123,7 @@ def update_meal_planner_entry(
 @router.delete("/{entry_id}")
 def delete_meal_planner_entry(
     entry_id: int,
-    current_user: User = Depends(get_or_create_current_user),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, bool]:
     entry = _get_owned_entry(db, current_user.id, entry_id)

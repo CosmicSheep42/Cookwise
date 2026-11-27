@@ -1,9 +1,9 @@
 "use client"
 
 import { format } from "date-fns"
-import { useEffect, useRef } from "react"
-import type { Dispatch, DragEvent as ReactDragEvent, PointerEvent, RefObject, SetStateAction } from "react"
+import type { Dispatch, DragEvent as ReactDragEvent, SetStateAction } from "react"
 import { eventIconOptions, inlineListColorOptions } from "@/features/home/components/lists-tab/constants"
+import { useListTabDrag } from "@/features/home/components/lists-tab/use-list-tab-drag"
 import type { ListsTabProps } from "@/features/home/components/lists-tab/types"
 import type { DayOfWeek, MealPlanEntry } from "@/features/meal-planner/types"
 import type { CalendarEvent } from "@/features/events/types"
@@ -85,82 +85,12 @@ export function useListsTabActions(
   state: ListsTabActionState,
   data: ListsTabActionData
 ) {
-  const autoScrollDirectionRef = useRef<1 | -1 | 0>(0)
-  const autoScrollFrameRef = useRef<number | null>(null)
-  const savedTabsScrollRef = useRef<HTMLDivElement | null>(null)
-  const savedTabsDragStateRef = useRef<{
-    pointerId: number
-    startX: number
-    startScrollLeft: number
-  } | null>(null)
-
-  useEffect(() => {
-    if (!state.draggedRecipeId) {
-      autoScrollDirectionRef.current = 0
-      if (autoScrollFrameRef.current !== null) {
-        cancelAnimationFrame(autoScrollFrameRef.current)
-        autoScrollFrameRef.current = null
-      }
-      return
-    }
-
-    const edgeThreshold = 96
-    const scrollStep = 10
-
-    function tick() {
-      if (autoScrollDirectionRef.current !== 0) {
-        window.scrollBy({ top: scrollStep * autoScrollDirectionRef.current, behavior: "auto" })
-        autoScrollFrameRef.current = window.requestAnimationFrame(tick)
-        return
-      }
-
-      autoScrollFrameRef.current = null
-    }
-
-    function ensureTicking() {
-      if (autoScrollFrameRef.current === null) {
-        autoScrollFrameRef.current = window.requestAnimationFrame(tick)
-      }
-    }
-
-    function handleDragOver(event: globalThis.DragEvent) {
-      const pointerY = event.clientY
-      const viewportHeight = window.innerHeight
-
-      if (pointerY <= edgeThreshold) {
-        autoScrollDirectionRef.current = -1
-        ensureTicking()
-        return
-      }
-
-      if (pointerY >= viewportHeight - edgeThreshold) {
-        autoScrollDirectionRef.current = 1
-        ensureTicking()
-        return
-      }
-
-      autoScrollDirectionRef.current = 0
-    }
-
-    function stopAutoScroll() {
-      autoScrollDirectionRef.current = 0
-      if (autoScrollFrameRef.current !== null) {
-        cancelAnimationFrame(autoScrollFrameRef.current)
-        autoScrollFrameRef.current = null
-      }
-    }
-
-    window.addEventListener("dragover", handleDragOver)
-    window.addEventListener("drop", stopAutoScroll)
-    window.addEventListener("dragend", stopAutoScroll)
-
-    return () => {
-      window.removeEventListener("dragover", handleDragOver)
-      window.removeEventListener("drop", stopAutoScroll)
-      window.removeEventListener("dragend", stopAutoScroll)
-      stopAutoScroll()
-    }
-  }, [state.draggedRecipeId])
+  const {
+    savedTabsScrollRef,
+    handleSavedTabsPointerDown,
+    handleSavedTabsPointerMove,
+    handleSavedTabsPointerEnd,
+  } = useListTabDrag(state.draggedRecipeId)
 
   async function persistDayEntries(day: DayOfWeek, entries: MealPlanEntry[]) {
     await Promise.all(
@@ -257,48 +187,6 @@ export function useListsTabActions(
       await props.onDeleteMealPlanEntry(state.pendingRemoval.entryId, state.pendingRemoval.recipeId)
     }
     state.setPendingRemoval(null)
-  }
-
-  function handleSavedTabsPointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== "mouse") {
-      return
-    }
-
-    const container = savedTabsScrollRef.current
-    if (!container) {
-      return
-    }
-
-    savedTabsDragStateRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startScrollLeft: container.scrollLeft,
-    }
-    container.setPointerCapture(event.pointerId)
-  }
-
-  function handleSavedTabsPointerMove(event: PointerEvent<HTMLDivElement>) {
-    const container = savedTabsScrollRef.current
-    const dragState = savedTabsDragStateRef.current
-
-    if (!container || !dragState || dragState.pointerId !== event.pointerId) {
-      return
-    }
-
-    const deltaX = event.clientX - dragState.startX
-    container.scrollLeft = dragState.startScrollLeft - deltaX
-  }
-
-  function handleSavedTabsPointerEnd(event: PointerEvent<HTMLDivElement>) {
-    const container = savedTabsScrollRef.current
-    const dragState = savedTabsDragStateRef.current
-
-    if (!container || !dragState || dragState.pointerId !== event.pointerId) {
-      return
-    }
-
-    savedTabsDragStateRef.current = null
-    container.releasePointerCapture(event.pointerId)
   }
 
   function openEventDialog(date?: Date) {

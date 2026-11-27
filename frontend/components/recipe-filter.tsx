@@ -9,7 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { dietaryBadgeConfig, type DietaryOption } from "@/lib/dietary-options"
-import type { BackendTagGroups, RecipeTagCategory, TimeFilter } from "@/features/recipes/types"
+import type { ActiveRecipeFilters, BackendTagGroups, RecipeTagCategory, TimeFilter } from "@/features/recipes/types"
 import { cn } from "@/lib/utils"
 
 const dietaryOptions = Object.entries(dietaryBadgeConfig).map(([id, config]) => ({
@@ -24,12 +24,7 @@ const timeOptions: { value: TimeFilter; label: string }[] = [
   { value: "above_60m", label: "Above 60 min" },
 ]
 
-export interface ActiveRecipeFilters {
-  dietary: DietaryOption[]
-  tags: string[]
-  holidays: string[]
-  timeFilter: TimeFilter | null
-}
+export type { ActiveRecipeFilters } from "@/features/recipes/types"
 
 const tagSections: { category: RecipeTagCategory; label: string }[] = [
   { category: "meal_type", label: "Meal Type" },

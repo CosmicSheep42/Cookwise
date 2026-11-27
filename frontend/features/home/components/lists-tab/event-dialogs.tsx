@@ -2,7 +2,7 @@ import { CreateEventDialog } from "@/features/home/components/event-dialogs/crea
 import { DayEventsDialog } from "@/features/home/components/event-dialogs/day-events-dialog"
 import { EditEventDialog } from "@/features/home/components/event-dialogs/edit-event-dialog"
 import { RecipeRemovalAlert } from "@/features/home/components/event-dialogs/recipe-removal-alert"
-import type { ShopList } from "@/components/shoplist-banner"
+import type { ShopList } from "@/features/lists/types"
 import type { CalendarEvent } from "@/features/events/types"
 import type { FriendGroup, FriendUser } from "@/features/friends/types"
 import type { EventFormState, EventInlineListFormState, PendingRemoval } from "./types"

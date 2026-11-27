@@ -9,6 +9,7 @@ from typing import Any
 @dataclass
 class SessionConversation:
     messages: list[dict[str, Any]] = field(default_factory=list)
+    last_tool_context: dict[str, Any] = field(default_factory=dict)
     updated_at: float = field(default_factory=time.monotonic)
 
 
@@ -40,6 +41,19 @@ class SessionConversationCache:
             )
             session.messages = session.messages[-self.max_messages :]
             session.updated_at = time.monotonic()
+
+    def set_tool_context(self, session_id: str, value: dict[str, Any]) -> None:
+        with self._lock:
+            self._purge_expired_locked()
+            session = self._sessions.setdefault(session_id, SessionConversation())
+            session.last_tool_context = value
+            session.updated_at = time.monotonic()
+
+    def get_tool_context(self, session_id: str) -> dict[str, Any]:
+        with self._lock:
+            self._purge_expired_locked()
+            session = self._sessions.get(session_id)
+            return dict(session.last_tool_context) if session else {}
 
     def clear(self, session_id: str) -> None:
         with self._lock:

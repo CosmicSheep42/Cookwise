@@ -5,7 +5,11 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy import func
 
-from app.api.routes.recipes import _build_recipe_query, _get_recipe_or_404, _serialize_recipe
+from app.services.recipes import (
+    build_recipe_query as _build_recipe_query,
+    get_recipe_or_404 as _get_recipe_or_404,
+    serialize_recipe as _serialize_recipe,
+)
 from app.chat.tool_registry import ToolRegistry
 from app.chat.tool_runtime import ToolExecutionContext, ToolExecutionResult
 from app.db.session import SessionLocal

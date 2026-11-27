@@ -83,16 +83,16 @@ def _find_or_create_support_user(db: Session, spec: dict) -> User:
     if not username:
         raise ValueError("Support user seed is missing a username.")
 
-    clerk_user_id = str(spec.get("clerk_user_id") or "").strip()
-    if not clerk_user_id:
-        raise ValueError(f"Support user '{username}' is missing a clerk_user_id.")
+    auth_user_id = str(spec.get("auth_user_id") or "").strip()
+    if not auth_user_id:
+        raise ValueError(f"Support user '{username}' is missing an auth_user_id.")
 
-    user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
+    user = db.query(User).filter(User.auth_user_id == auth_user_id).first()
     if user is None:
         user = db.query(User).filter(User.username == username).first()
 
     if user is None:
-        user = User(clerk_user_id=clerk_user_id)
+        user = User(auth_user_id=auth_user_id)
         db.add(user)
 
     user.username = username

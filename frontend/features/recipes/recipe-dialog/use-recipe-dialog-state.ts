@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import type { ShopList } from "@/components/shoplist-banner"
+import type { ShopList } from "@/features/lists/types"
 
 export function useRecipeDialogState(lists: ShopList[], initialServings: number | null, initialNotes: string) {
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)

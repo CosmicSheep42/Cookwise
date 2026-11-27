@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import type { ShopList } from "@/components/shoplist-banner"
+import type { ShopList } from "@/features/lists/types"
 import type { FriendGroup, FriendUser } from "@/features/friends/types"
 import type { Recipe, RecipeServingsContext } from "@/features/recipes/types"
 import type { ListItem } from "@/features/lists/types"

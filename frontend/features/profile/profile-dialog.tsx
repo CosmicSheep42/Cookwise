@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { addDays, format } from "date-fns"
-import { User, Mail, Lock, Camera, AtSign } from "lucide-react"
+import { User, Lock, AtSign } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -103,9 +103,6 @@ export function ProfileDialog({
                   {user.name.charAt(0).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
-              <button className="absolute bottom-0 right-0 h-7 w-7 rounded-full bg-primary flex items-center justify-center">
-                <Camera className="h-3.5 w-3.5 text-primary-foreground" />
-              </button>
             </div>
           </div>
 
@@ -116,14 +113,6 @@ export function ProfileDialog({
                 Name
               </Label>
               <Input value={user.name} disabled className="bg-secondary/50" />
-            </div>
-
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2">
-                <Mail className="h-4 w-4" />
-                Email
-              </Label>
-              <Input value={user.email} disabled className="bg-secondary/50" />
             </div>
 
             <div className="space-y-2">

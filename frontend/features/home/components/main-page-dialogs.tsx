@@ -190,6 +190,8 @@ export function MainPageDialogs({
         onOpenChange={shell.setChatOpen}
         onDraftChange={chat.setDraft}
         onSendMessage={chat.sendMessage}
+        onRetryMessage={chat.retryMessage}
+        canRetry={chat.canRetry}
         onRecipeClick={handleChatRecipeClick}
       />
 
@@ -275,7 +277,7 @@ export function MainPageDialogs({
       />
 
       <UsernamePromptDialog
-        key={`username-prompt:${usernamePrompt.open ? profile.user.clerkUserId : "closed"}`}
+        key={`username-prompt:${usernamePrompt.open ? profile.user.authUserId : "closed"}`}
         open={usernamePrompt.open}
         onSkip={usernamePrompt.onSkip}
         onSave={async (username) => { await profile.saveUsername(username) }}

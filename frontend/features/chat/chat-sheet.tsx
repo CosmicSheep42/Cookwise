@@ -1,6 +1,6 @@
 "use client"
 
-import { Bot, SendHorizontal, Sparkles, User2 } from "lucide-react"
+import { Bot, RotateCcw, SendHorizontal, Sparkles, User2 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
@@ -22,10 +22,12 @@ interface ChatSheetProps {
   friends: FriendUser[]
   isHydrated: boolean
   isSending: boolean
+  canRetry: boolean
   messages: ChatMessage[]
   onOpenChange: (open: boolean) => void
   onDraftChange: (value: string) => void
   onSendMessage: (message: string) => Promise<void>
+  onRetryMessage: () => Promise<void>
   onRecipeClick: (recipeId: string) => void
 }
 
@@ -37,10 +39,12 @@ export function ChatSheet({
   friends,
   isHydrated,
   isSending,
+  canRetry,
   messages,
   onOpenChange,
   onDraftChange,
   onSendMessage,
+  onRetryMessage,
   onRecipeClick,
 }: ChatSheetProps) {
   const endRef = useRef<HTMLDivElement | null>(null)
@@ -226,7 +230,12 @@ export function ChatSheet({
           </div>
 
           <div className="border-t bg-background/95 p-4 backdrop-blur">
-            {error ? <p className="mb-3 text-sm text-destructive">{error}</p> : null}
+            {error ? (
+              <div className="mb-3 flex items-center justify-between gap-3 text-sm text-destructive">
+                <p>{error}</p>
+                {canRetry ? <Button variant="outline" size="sm" onClick={() => void onRetryMessage()} disabled={isSending}><RotateCcw className="mr-2 h-4 w-4" />Retry same request</Button> : null}
+              </div>
+            ) : null}
             <div className="relative rounded-3xl border border-border/70 bg-card/95 p-3 shadow-lg shadow-black/5 ring-1 ring-black/5">
               {mentionState.active && mentionSuggestions.length > 0 ? (
                 <div className="absolute inset-x-3 bottom-[calc(100%+0.75rem)] z-20 rounded-2xl border bg-popover p-2 shadow-xl">

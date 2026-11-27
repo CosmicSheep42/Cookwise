@@ -1,124 +1,16 @@
 "use client"
 
-import { useAuth } from "@clerk/nextjs"
+import { useAuth } from "@/features/auth/auth-context"
 import { useCallback, useEffect, useState } from "react"
-import type { ShopList } from "@/components/shoplist-banner"
-import { apiRequest } from "@/lib/api"
+import { listsApi } from "@/features/lists/api"
+import type { ListItemPayload, ListPayload, ShareListPayload } from "@/features/lists/api"
+import { buildListState, mapBackendItem, mapBackendList, parseAmount } from "@/features/lists/api-mapping"
+import type { ShopList } from "@/features/lists/types"
 import type {
   BackendList,
   BackendListItem,
-  BackendListUser,
   ListItem,
-  ListMemberUser,
 } from "@/features/lists/types"
-
-interface ListPayload {
-  name: string
-  color: string
-  date?: string | null
-}
-
-interface ShareListPayload {
-  friend_user_id?: number | null
-  friend_user_ids?: number[]
-  group_ids?: number[]
-}
-
-interface FriendAvatarsResponse {
-  avatars: Record<string, string>
-}
-
-interface ListItemPayload {
-  text?: string
-  amount?: string
-  checked?: boolean
-}
-
-function formatAmount(quantity: number | null, unit: string | null): string {
-  if (quantity === null && !unit) {
-    return ""
-  }
-
-  const quantityText =
-    quantity === null
-      ? ""
-      : Number.isInteger(quantity)
-        ? String(quantity)
-        : String(quantity)
-
-  if (!quantityText) {
-    return unit ?? ""
-  }
-
-  return unit ? `${quantityText} ${unit}` : quantityText
-}
-
-function parseAmount(value: string): { quantity?: number | null; unit?: string | null } {
-  const rawValue = value.trim()
-  if (!rawValue) {
-    return { quantity: null, unit: null }
-  }
-
-  const match = rawValue.match(/^(\d+(?:[.,]\d+)?)(?:\s*(.*))?$/)
-  if (!match) {
-    return { quantity: null, unit: rawValue }
-  }
-
-  const quantity = Number.parseFloat(match[1].replace(",", "."))
-  const unit = match[2]?.trim() || null
-  return { quantity, unit }
-}
-
-function mapBackendItem(item: BackendListItem): ListItem {
-  return {
-    id: String(item.id),
-    text: item.name,
-    amount: formatAmount(item.quantity, item.unit),
-    checked: item.checked,
-  }
-}
-
-function attachAvatarToBackendListUser(user: BackendListUser, avatars: Record<string, string>): BackendListUser {
-  return {
-    ...user,
-    avatar: avatars[user.clerk_user_id] ?? user.avatar ?? null,
-  }
-}
-
-function mapBackendListUser(user: BackendListUser): ListMemberUser {
-  return {
-    id: String(user.id),
-    username: user.username,
-    clerkUserId: user.clerk_user_id,
-    avatar: user.avatar ?? null,
-  }
-}
-
-function mapBackendList(list: BackendList): ShopList {
-  return {
-    id: String(list.id),
-    name: list.name,
-    color: list.color,
-    itemCount: list.items.length,
-    owner: mapBackendListUser(list.owner),
-    collaborators: list.collaborators.map(mapBackendListUser),
-    linkedRecipeIds: list.recipe_ids.map(String),
-    listRecipes: list.list_recipes.map((link) => ({
-      recipeId: String(link.recipe_id),
-      servings: link.servings,
-    })),
-    date: list.date ?? undefined,
-  }
-}
-
-function buildListState(lists: BackendList[]) {
-  return {
-    lists: lists.map(mapBackendList),
-    listItems: Object.fromEntries(
-      lists.map((list) => [String(list.id), list.items.map(mapBackendItem)])
-    ) as Record<string, ListItem[]>,
-  }
-}
 
 export function useBackendLists() {
   const { getToken, isLoaded: isAuthLoaded, isSignedIn } = useAuth()
@@ -126,67 +18,19 @@ export function useBackendLists() {
   const [listItems, setListItems] = useState<Record<string, ListItem[]>>({})
   const [isLoadingLists, setIsLoadingLists] = useState(false)
 
-  const loadAvatars = useCallback(async (clerkUserIds: string[]) => {
-    try {
-      const response = await fetch("/api/friend-avatars", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ clerkUserIds }),
-      })
-
-      if (!response.ok) {
-        return {}
-      }
-
-      const { avatars } = await response.json() as FriendAvatarsResponse
-      return avatars
-    } catch (error) {
-      console.error("Failed to load list member avatars", error)
-      return {}
-    }
-  }, [])
-
-  const attachAvatarsToLists = useCallback(async (lists: BackendList[]) => {
-    const clerkUserIds = Array.from(
-      new Set(
-        lists.flatMap((list) => [
-          list.owner.clerk_user_id,
-          ...list.collaborators.map((member) => member.clerk_user_id),
-        ]).filter(Boolean)
-      )
-    )
-
-    if (clerkUserIds.length === 0) {
-      return lists
-    }
-
-    const avatars = await loadAvatars(clerkUserIds)
-    return lists.map((list) => ({
-      ...list,
-      owner: attachAvatarToBackendListUser(list.owner, avatars),
-      collaborators: list.collaborators.map((member) => attachAvatarToBackendListUser(member, avatars)),
-    }))
-  }, [loadAvatars])
-
   const loadLists = useCallback(async (tokenOverride?: string) => {
     const token = tokenOverride ?? await getToken()
     if (!token) {
-      throw new Error("Missing Clerk session token")
+      throw new Error("Missing local session token")
     }
 
-    const response = await apiRequest<BackendList[]>("/api/lists", {
-      method: "GET",
-      token,
-    })
+    const response = await listsApi.getLists(token)
 
-    const enrichedLists = await attachAvatarsToLists(response)
-    const nextState = buildListState(enrichedLists)
+    const nextState = buildListState(response)
     setLists(nextState.lists)
     setListItems(nextState.listItems)
     return nextState.lists
-  }, [attachAvatarsToLists, getToken])
+  }, [getToken])
 
   useEffect(() => {
     if (!isAuthLoaded || !isSignedIn) {
@@ -201,7 +45,7 @@ export function useBackendLists() {
       try {
         const token = await getToken()
         if (!token) {
-          throw new Error("Missing Clerk session token")
+          throw new Error("Missing local session token")
         }
 
         if (!isCancelled) {
@@ -228,15 +72,14 @@ export function useBackendLists() {
   async function withToken<T>(callback: (token: string) => Promise<T>) {
     const token = await getToken()
     if (!token) {
-      throw new Error("Missing Clerk session token")
+      throw new Error("Missing local session token")
     }
 
     return callback(token)
   }
 
   async function syncListResponse(response: BackendList): Promise<ShopList> {
-    const [enrichedResponse] = await attachAvatarsToLists([response])
-    const nextList = mapBackendList(enrichedResponse)
+    const nextList = mapBackendList(response)
     setLists((prev) => {
       const exists = prev.some((list) => list.id === nextList.id)
       if (!exists) {
@@ -246,65 +89,37 @@ export function useBackendLists() {
     })
     setListItems((prev) => ({
       ...prev,
-      [nextList.id]: enrichedResponse.items.map(mapBackendItem),
+      [nextList.id]: response.items.map(mapBackendItem),
     }))
     return nextList
   }
 
   async function createList(payload: ListPayload): Promise<ShopList> {
-    const response = await withToken((token) =>
-      apiRequest<BackendList>("/api/lists", {
-        method: "POST",
-        token,
-        body: JSON.stringify(payload),
-      })
-    )
+    const response = await withToken((token) => listsApi.createList(token, payload))
 
     return await syncListResponse(response)
   }
 
   async function updateList(listId: string, payload: Partial<ListPayload>): Promise<ShopList> {
-    const response = await withToken((token) =>
-      apiRequest<BackendList>(`/api/lists/${listId}`, {
-        method: "PATCH",
-        token,
-        body: JSON.stringify(payload),
-      })
-    )
+    const response = await withToken((token) => listsApi.updateList(token, listId, payload))
 
     return await syncListResponse(response)
   }
 
   async function shareList(listId: string, payload: ShareListPayload): Promise<ShopList> {
-    const response = await withToken((token) =>
-      apiRequest<BackendList>(`/api/lists/${listId}/share`, {
-        method: "POST",
-        token,
-        body: JSON.stringify(payload),
-      })
-    )
+    const response = await withToken((token) => listsApi.shareList(token, listId, payload))
 
     return await syncListResponse(response)
   }
 
   async function removeListCollaborator(listId: string, memberUserId: string): Promise<ShopList> {
-    const response = await withToken((token) =>
-      apiRequest<BackendList>(`/api/lists/${listId}/members/${memberUserId}`, {
-        method: "DELETE",
-        token,
-      })
-    )
+    const response = await withToken((token) => listsApi.removeListCollaborator(token, listId, memberUserId))
 
     return await syncListResponse(response)
   }
 
   async function deleteList(listId: string): Promise<void> {
-    await withToken((token) =>
-      apiRequest<{ success: boolean }>(`/api/lists/${listId}`, {
-        method: "DELETE",
-        token,
-      })
-    )
+    await withToken((token) => listsApi.deleteList(token, listId))
 
     setLists((prev) => prev.filter((list) => list.id !== listId))
     setListItems((prev) => {
@@ -315,18 +130,12 @@ export function useBackendLists() {
 
   async function addItem(listId: string, payload: Required<Pick<ListItemPayload, "text">> & ListItemPayload): Promise<ListItem> {
     const parsedAmount = parseAmount(payload.amount ?? "")
-    const response = await withToken((token) =>
-      apiRequest<BackendListItem>(`/api/lists/${listId}/items`, {
-        method: "POST",
-        token,
-        body: JSON.stringify({
-          name: payload.text,
-          quantity: parsedAmount.quantity ?? null,
-          unit: parsedAmount.unit ?? null,
-          checked: payload.checked ?? false,
-        }),
-      })
-    )
+    const response = await withToken((token) => listsApi.addItem(token, listId, {
+      name: payload.text,
+      quantity: parsedAmount.quantity ?? null,
+      unit: parsedAmount.unit ?? null,
+      checked: payload.checked ?? false,
+    }))
 
     const nextItem = mapBackendItem(response)
     setListItems((prev) => ({
@@ -355,13 +164,7 @@ export function useBackendLists() {
       nextPayload.checked = payload.checked
     }
 
-    const response = await withToken((token) =>
-      apiRequest<BackendListItem>(`/api/lists/items/${itemId}`, {
-        method: "PATCH",
-        token,
-        body: JSON.stringify(nextPayload),
-      })
-    )
+    const response = await withToken((token) => listsApi.updateItem(token, itemId, nextPayload))
 
     const nextItem = mapBackendItem(response)
     setListItems((prev) => ({
@@ -372,12 +175,7 @@ export function useBackendLists() {
   }
 
   async function deleteItem(listId: string, itemId: string): Promise<void> {
-    await withToken((token) =>
-      apiRequest<{ success: boolean }>(`/api/lists/items/${itemId}`, {
-        method: "DELETE",
-        token,
-      })
-    )
+    await withToken((token) => listsApi.deleteItem(token, itemId))
 
     setListItems((prev) => ({
       ...prev,
@@ -391,13 +189,7 @@ export function useBackendLists() {
   }
 
   async function deleteItems(listId: string, itemIds: string[]): Promise<void> {
-    await withToken((token) =>
-      apiRequest<{ success: boolean }>(`/api/lists/${listId}/items/bulk-delete`, {
-        method: "POST",
-        token,
-        body: JSON.stringify({ item_ids: itemIds.map(Number) }),
-      })
-    )
+    await withToken((token) => listsApi.deleteItems(token, listId, itemIds))
 
     setListItems((prev) => ({
       ...prev,
@@ -417,26 +209,13 @@ export function useBackendLists() {
     recipeId: string,
     servings?: number | null
   ): Promise<void> {
-    const response = await withToken((token) =>
-      apiRequest<BackendList>(`/api/lists/${listId}/recipes/${recipeId}`, {
-        method: "POST",
-        token,
-        body: JSON.stringify({
-          servings: servings ?? null,
-        }),
-      })
-    )
+    const response = await withToken((token) => listsApi.addRecipe(token, listId, recipeId, servings))
 
     await syncListResponse(response)
   }
 
   async function removeRecipeFromList(listId: string, recipeId: string): Promise<void> {
-    const response = await withToken((token) =>
-      apiRequest<BackendList>(`/api/lists/${listId}/recipes/${recipeId}`, {
-        method: "DELETE",
-        token,
-      })
-    )
+    const response = await withToken((token) => listsApi.removeRecipe(token, listId, recipeId))
 
     await syncListResponse(response)
   }

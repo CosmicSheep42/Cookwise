@@ -4,7 +4,7 @@ import { Bookmark, Plus, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import type { ShopList } from "@/components/shoplist-banner"
+import type { ShopList } from "@/features/lists/types"
 import type { Recipe } from "@/features/recipes/types"
 
 interface SaveRecipeDialogProps {

@@ -12,13 +12,13 @@ export interface BackendCalendarEvent {
   owner: {
     id: number
     username: string
-    clerk_user_id: string
+    auth_user_id: string
     avatar?: string | null
   }
   collaborators: Array<{
     id: number
     username: string
-    clerk_user_id: string
+    auth_user_id: string
     avatar?: string | null
   }>
 }
@@ -46,7 +46,7 @@ function mapBackendEventUser(user: BackendCalendarEvent["owner"]): ListMemberUse
   return {
     id: String(user.id),
     username: user.username,
-    clerkUserId: user.clerk_user_id,
+    authUserId: user.auth_user_id,
     avatar: user.avatar ?? null,
   }
 }

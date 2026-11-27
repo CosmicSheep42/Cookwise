@@ -1,8 +1,8 @@
 "use client"
 
 import { useCallback, useMemo } from "react"
-import { useClerk } from "@clerk/nextjs"
-import type { ShopList } from "@/components/shoplist-banner"
+import { useAuth } from "@/features/auth/auth-context"
+import type { ShopList } from "@/features/lists/types"
 import type { Recipe, RecipeServingsContext } from "@/features/recipes/types"
 import { withRecipeServingsOverride } from "@/features/recipes/types"
 import type { HomeDataSources, HomeListsState, HomeRecipesState, HomeShellState } from "@/features/home/model/types"
@@ -22,7 +22,7 @@ export function useHomeActions({
   recipesState,
   editingList,
 }: UseHomeActionsParams) {
-  const { signOut } = useClerk()
+  const { signOut } = useAuth()
 
   const getRecipeLinkedListIds = useCallback((recipeId: string) => {
     return data.lists.lists

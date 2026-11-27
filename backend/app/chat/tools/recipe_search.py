@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from sqlalchemy import or_
 
-from app.api.routes.recipes import (
+from app.services.recipes import (
     DIETARY_FILTER_FIELDS,
-    _apply_time_filter,
-    _build_recipe_query,
-    _normalize_slug_filters,
-    _serialize_recipe,
+    apply_time_filter as _apply_time_filter,
+    build_recipe_query as _build_recipe_query,
+    normalize_slug_filters as _normalize_slug_filters,
+    serialize_recipe as _serialize_recipe,
 )
 from app.chat.tool_registry import ToolRegistry
 from app.chat.tool_runtime import ToolExecutionContext, ToolExecutionResult

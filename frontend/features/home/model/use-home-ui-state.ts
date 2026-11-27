@@ -2,12 +2,12 @@
 
 import type { SetStateAction } from "react"
 import { startTransition, useDeferredValue, useState } from "react"
-import type { ShopList } from "@/components/shoplist-banner"
-import type { ActiveRecipeFilters } from "@/components/recipe-filter"
+import type { ShopList } from "@/features/lists/types"
+import type { ActiveRecipeFilters } from "@/features/recipes/types"
 import type { Recipe, RecipeServingsContext } from "@/features/recipes/types"
 import { withRecipeServingsOverride } from "@/features/recipes/types"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
-import type { RecipeSortOrder } from "@/hooks/use-main-page-state"
+import type { RecipeSortOrder } from "@/features/home/model/types"
 
 export function useHomeUiState() {
   const [activeTab, setActiveTab] = useState("lists")

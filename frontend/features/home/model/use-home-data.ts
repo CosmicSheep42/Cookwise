@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef } from "react"
-import type { ActiveRecipeFilters } from "@/components/recipe-filter"
+import type { ActiveRecipeFilters } from "@/features/recipes/types"
 import type { ChatMessage } from "@/features/chat/types"
 import { useBackendChat } from "@/hooks/use-backend-chat"
 import { useBackendEvents } from "@/hooks/use-backend-events"

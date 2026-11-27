@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useAuth } from "@clerk/nextjs"
+import { useAuth } from "@/features/auth/auth-context"
 import { useRouter } from "next/navigation"
 import { useHomeModel } from "@/features/home/model/use-home-model"
 
@@ -21,7 +21,7 @@ export function useMainPageScreen() {
   const shouldShowUsernamePrompt =
     screen.profile.hasResolvedUser &&
     !screen.profile.user.haveUsername &&
-    dismissedUsernamePromptForUserId !== screen.profile.user.clerkUserId
+    dismissedUsernamePromptForUserId !== screen.profile.user.authUserId
 
   return {
     screen,

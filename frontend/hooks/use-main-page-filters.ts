@@ -1,6 +1,6 @@
 "use client"
 
-import type { ShopList } from "@/components/shoplist-banner"
+import type { ShopList } from "@/features/lists/types"
 
 interface UseMainPageFiltersParams {
   lists: ShopList[]

@@ -10,12 +10,12 @@ services:
       - "11435:11434"
     environment:
       OLLAMA_HOST: 0.0.0.0:11434
-      GENERATION_MODEL: ${GENERATION_MODEL}
+      GENERATION_MODEL: ${GENERATION_MODEL:-llama3.2:3b}
     volumes:
       - ollama_data:/root/.ollama
       - ./docker/ollama-bootstrap.sh:/usr/local/bin/ollama-bootstrap.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "ollama list | grep -q '${GENERATION_MODEL}'"]
+      test: ["CMD-SHELL", "ollama list | grep -q '${GENERATION_MODEL:-llama3.2:3b}'"]
       interval: 10s
       timeout: 5s
       retries: 30

@@ -10,19 +10,8 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import type { ListMemberUser } from "@/features/lists/types"
-
-export interface ShopList {
-  id: string
-  name: string
-  color: string
-  itemCount: number
-  owner: ListMemberUser
-  collaborators: ListMemberUser[]
-  linkedRecipeIds?: string[]
-  listRecipes?: { recipeId: string; servings: number | null }[]
-  date?: string // ISO date string, optional
-}
+import type { ShopList } from "@/features/lists/types"
+export type { ShopList } from "@/features/lists/types"
 
 const colorClasses: Record<string, string> = {
   green: "bg-emerald-100/90 border-emerald-300/70 dark:bg-emerald-950/55 dark:border-emerald-800/70",

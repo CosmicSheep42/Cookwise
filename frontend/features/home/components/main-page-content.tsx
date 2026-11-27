@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ListsTab } from "@/features/home/components/lists-tab"
 import { RecipesTab } from "@/features/home/components/recipes-tab"
 import type { HomeScreenModel } from "@/features/home/model/types"
-import type { RecipeSortOrder } from "@/hooks/use-main-page-state"
+import type { RecipeSortOrder } from "@/features/home/model/types"
 
 const recipeSortLabels: Record<RecipeSortOrder, string> = {
   default: "Default",

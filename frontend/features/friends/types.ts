@@ -3,7 +3,7 @@
 export interface FriendUser {
   id: number
   username: string
-  clerk_user_id: string
+  auth_user_id: string
   avatar?: string | null
 }
 

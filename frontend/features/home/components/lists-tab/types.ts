@@ -1,7 +1,7 @@
 "use client"
 
 import type * as React from "react"
-import type { ShopList } from "@/components/shoplist-banner"
+import type { ShopList } from "@/features/lists/types"
 import type { CalendarEvent } from "@/features/events/types"
 import type { FriendGroup, FriendUser } from "@/features/friends/types"
 import type { DayOfWeek, MealPlanEntry } from "@/features/meal-planner/types"

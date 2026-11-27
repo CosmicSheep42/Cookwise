@@ -4,7 +4,7 @@ import { format } from "date-fns"
 import { Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import type { ShopList } from "@/components/shoplist-banner"
+import type { ShopList } from "@/features/lists/types"
 import type { CalendarEvent } from "@/features/events/types"
 import { getEventIcon } from "@/features/home/components/lists-tab/constants"
 

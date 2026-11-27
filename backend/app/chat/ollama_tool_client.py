@@ -34,11 +34,15 @@ class OllamaToolCallingClient:
         default_model: str,
         temperature: float,
         num_predict: int = 2048,
+        timeout_seconds: float = 60,
+        max_response_bytes: int = 4 * 1024 * 1024,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.default_model = default_model
         self.temperature = temperature
         self.num_predict = num_predict
+        self.timeout_seconds = timeout_seconds
+        self.max_response_bytes = max_response_bytes
 
     def chat(
         self,
@@ -46,13 +50,14 @@ class OllamaToolCallingClient:
         tools: list[ToolSpec] | None = None,
         *,
         model: str | None = None,
+        temperature: float | None = None,
     ) -> ChatResult:
         payload: dict[str, Any] = {
             "model": model or self.default_model,
             "messages": messages,
             "stream": False,
             "options": {
-                "temperature": self.temperature,
+                "temperature": self.temperature if temperature is None else temperature,
                 "num_predict": self.num_predict,
             },
         }
@@ -68,16 +73,30 @@ class OllamaToolCallingClient:
         )
 
         try:
-            with request.urlopen(chat_request) as response:
-                raw = response.read().decode("utf-8")
+            with request.urlopen(chat_request, timeout=self.timeout_seconds) as response:
+                raw_bytes = response.read(self.max_response_bytes + 1)
+            if len(raw_bytes) > self.max_response_bytes:
+                raise RuntimeError("Ollama response exceeded the configured size limit.")
+            raw = raw_bytes.decode("utf-8")
+        except TimeoutError:
+            raise
         except error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"Ollama chat request failed with status {exc.code}: {detail}") from exc
+            exc.read()
+            raise RuntimeError(f"Ollama chat request failed with status {exc.code}.") from exc
         except error.URLError as exc:
-            raise RuntimeError(f"Could not reach Ollama at {self.base_url}: {exc.reason}") from exc
+            if isinstance(exc.reason, TimeoutError):
+                raise TimeoutError("Ollama inference timed out.") from exc
+            raise RuntimeError("Could not reach Ollama.") from exc
 
-        data = json.loads(raw)
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("Ollama returned malformed JSON.") from exc
+        if not isinstance(data, dict):
+            raise RuntimeError("Ollama returned an invalid response.")
         message = data.get("message") or {}
+        if not isinstance(message, dict):
+            raise RuntimeError("Ollama returned an invalid message.")
         content = str(message.get("content") or "").strip()
         tool_calls = self._parse_tool_calls(message.get("tool_calls"))
         return ChatResult(content=content, tool_calls=tool_calls)

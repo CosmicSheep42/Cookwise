@@ -6,8 +6,14 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy import func
 
-from app.api.routes.events import _get_owned_event, _get_owned_event_query, _set_event_lists
-from app.api.routes.lists import _get_accessible_list_query
+from app.services.events import (
+    get_accessible_event as _get_accessible_event,
+    get_accessible_event_query as _get_accessible_event_query,
+    get_events_owned_by_user_query as _get_events_owned_by_user_query,
+    require_event_owner as _require_event_owner,
+    set_event_lists as _set_event_lists,
+)
+from app.services.lists import get_accessible_list_query as _get_accessible_list_query
 from app.chat.tool_registry import ToolRegistry
 from app.chat.tool_runtime import ToolExecutionContext, ToolExecutionResult
 from app.db.session import SessionLocal
@@ -31,7 +37,7 @@ def get_events_tool(context: ToolExecutionContext, arguments: dict[str, object])
         name_query = _read_optional_string(arguments, "name_query")
         date_value = _read_optional_date(arguments, "date")
 
-        query = _get_owned_event_query(db, context.user_id).order_by(CalendarEvent.date.asc(), CalendarEvent.id.asc())
+        query = _get_accessible_event_query(db, context.user_id).order_by(CalendarEvent.date.asc(), CalendarEvent.id.asc())
         if name_query is not None:
             query = query.filter(func.lower(CalendarEvent.name).like(f"%{name_query.lower()}%"))
         if date_value is not None:
@@ -63,7 +69,7 @@ def create_event_tool(context: ToolExecutionContext, arguments: dict[str, object
         list_ids = _resolve_list_ids(db, context.user_id, list_names)
         _set_event_lists(db, calendar_event, context.user_id, list_ids)
         db.commit()
-        created_event = _get_owned_event(db, context.user_id, calendar_event.id)
+        created_event = _get_accessible_event(db, context.user_id, calendar_event.id)
         return ToolExecutionResult(
             success=True,
             message=f"Created event '{created_event.name}'.",
@@ -115,7 +121,7 @@ def update_event_tool(context: ToolExecutionContext, arguments: dict[str, object
 
         db.add(calendar_event)
         db.commit()
-        updated_event = _get_owned_event(db, context.user_id, calendar_event.id)
+        updated_event = _get_accessible_event(db, context.user_id, calendar_event.id)
         return ToolExecutionResult(
             success=True,
             message=f"Updated event '{updated_event.name}'.",
@@ -133,7 +139,7 @@ def delete_event_tool(context: ToolExecutionContext, arguments: dict[str, object
     db = SessionLocal()
     try:
         if _read_optional_bool(arguments, "delete_all") is True:
-            events = _get_owned_event_query(db, context.user_id).all()
+            events = _get_events_owned_by_user_query(db, context.user_id).all()
             deleted_events = [{"id": event.id, "name": event.name} for event in events]
             for event in events:
                 db.delete(event)
@@ -145,6 +151,7 @@ def delete_event_tool(context: ToolExecutionContext, arguments: dict[str, object
             )
 
         calendar_event = _resolve_event(db, context.user_id, arguments)
+        _require_event_owner(db, context.user_id, calendar_event.id)
         deleted_name = calendar_event.name
         deleted_id = calendar_event.id
         db.delete(calendar_event)
@@ -172,7 +179,7 @@ def add_lists_to_event_tool(context: ToolExecutionContext, arguments: dict[str, 
         merged_ids = sorted(set(current_list_ids) | set(additional_ids))
         _set_event_lists(db, calendar_event, context.user_id, merged_ids)
         db.commit()
-        updated_event = _get_owned_event(db, context.user_id, calendar_event.id)
+        updated_event = _get_accessible_event(db, context.user_id, calendar_event.id)
         return ToolExecutionResult(
             success=True,
             message=f"Added {len(additional_ids)} list links to event '{updated_event.name}'.",
@@ -195,7 +202,7 @@ def remove_lists_from_event_tool(context: ToolExecutionContext, arguments: dict[
         remaining_ids = [list_id for list_id in calendar_event.list_ids if list_id not in remove_ids]
         _set_event_lists(db, calendar_event, context.user_id, remaining_ids)
         db.commit()
-        updated_event = _get_owned_event(db, context.user_id, calendar_event.id)
+        updated_event = _get_accessible_event(db, context.user_id, calendar_event.id)
         return ToolExecutionResult(
             success=True,
             message=f"Removed {len(remove_ids)} list links from event '{updated_event.name}'.",
@@ -212,14 +219,14 @@ def remove_lists_from_event_tool(context: ToolExecutionContext, arguments: dict[
 def _resolve_event(db, user_id: int, arguments: dict[str, object]) -> CalendarEvent:
     event_id = _read_optional_int(arguments, "event_id")
     if event_id is not None:
-        return _get_owned_event(db, user_id, event_id)
+        return _get_accessible_event(db, user_id, event_id)
 
     event_name = _read_optional_string(arguments, "event_name")
     if event_name is None:
         raise ValueError("Provide 'event_name' for natural-language event operations.")
 
     exact_matches = (
-        _get_owned_event_query(db, user_id)
+        _get_accessible_event_query(db, user_id)
         .filter(func.lower(CalendarEvent.name) == event_name.lower())
         .order_by(CalendarEvent.date.asc(), CalendarEvent.id.asc())
         .all()
@@ -228,7 +235,7 @@ def _resolve_event(db, user_id: int, arguments: dict[str, object]) -> CalendarEv
         return _resolve_single_match(exact_matches, "event", event_name)
 
     partial_matches = (
-        _get_owned_event_query(db, user_id)
+        _get_accessible_event_query(db, user_id)
         .filter(func.lower(CalendarEvent.name).like(f"%{event_name.lower()}%"))
         .order_by(CalendarEvent.date.asc(), CalendarEvent.id.asc())
         .all()
@@ -280,7 +287,7 @@ def _serialize_user_summary(user: Any) -> dict[str, Any] | None:
     return {
         "id": user.id,
         "username": user.username,
-        "clerk_user_id": user.clerk_user_id,
+        "auth_user_id": user.auth_user_id,
     }
 
 

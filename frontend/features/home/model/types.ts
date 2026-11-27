@@ -1,13 +1,14 @@
 "use client"
 
 import type { Dispatch, SetStateAction } from "react"
-import type { ShopList } from "@/components/shoplist-banner"
-import type { ActiveRecipeFilters } from "@/components/recipe-filter"
+import type { ShopList } from "@/features/lists/types"
+import type { ActiveRecipeFilters } from "@/features/recipes/types"
 import type { CalendarEvent } from "@/features/events/types"
 import type { ListItem } from "@/features/lists/types"
 import type { DayOfWeek, MealPlanEntry } from "@/features/meal-planner/types"
 import type { Recipe, RecipeServingsContext } from "@/features/recipes/types"
-import type { RecipeSortOrder } from "@/hooks/use-main-page-state"
+
+export type RecipeSortOrder = "default" | "alphabetical" | "ratings"
 
 export interface HomeShellState {
   activeTab: string

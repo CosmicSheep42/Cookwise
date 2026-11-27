@@ -13,7 +13,7 @@ The project is built with:
 - **Frontend:** Next.js, React, TypeScript, Tailwind CSS
 - **Backend:** FastAPI, SQLAlchemy, Alembic
 - **Database:** MySQL
-- **Authentication:** Clerk
+- **Authentication:** Local username and password accounts stored in MySQL
 - **Infrastructure:** Docker and Docker Compose
 
 ## Core Capabilities
@@ -49,30 +49,13 @@ You can also run the frontend and backend separately outside containers if desir
 
 ### Environment Variables
 
-Create a `.env` file in the project root and provide the values required for:
+Copy `.env.example` to `.env` in the project root:
 
-- MySQL connection
-- backend application settings
-- frontend API configuration
-- Clerk authentication
-
-Example:
-
-```env
-MYSQL_ROOT_PASSWORD=
-MYSQL_DATABASE=
-MYSQL_USER=
-MYSQL_PASSWORD=
-
-DATABASE_URL=
-
-NEXT_PUBLIC_API_URL=
-
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
-CLERK_SECRET_KEY=
+```bash
+cp .env.example .env
 ```
 
-Adjust the values to match your local environment.
+The values in the example match the local Docker Compose network defaults. No external authentication keys are required. Create an account from the `/login` page on first use. Passwords are stored as hashes, with revocable sessions in MySQL. Existing user data is retained by the migration; accounts created through the previous provider have no local password and need a new local account to sign in.
 
 ### Start the Application
 
@@ -80,6 +63,12 @@ From the project root:
 
 ```bash
 docker compose up --build
+```
+
+Seed the bundled recipes and demo home profiles explicitly when setting up a new database:
+
+```bash
+docker compose run --rm backend python -m app.db.seed_data
 ```
 
 Default local endpoints:
